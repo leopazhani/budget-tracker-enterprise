@@ -1,0 +1,48 @@
+name: Build and Deploy
+
+on:
+  push:
+    branches: [ "main" ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v3
+        with:
+          dotnet-version: '6.0.x'
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: '16.x'
+
+      - name: Restore and publish backend
+        run: |
+          cd BudgetTrackerEnterprise/server
+          dotnet restore
+          dotnet publish -c Release -o ../../publish
+
+      - name: Install client dependencies and build
+        run: |
+          cd BudgetTrackerEnterprise/client
+          npm install
+          npm run build
+
+      - name: Copy frontend build into backend publish directory
+        run: |
+          # Create wwwroot in publish dir and copy built static assets
+          mkdir -p publish/wwwroot
+          cp -r BudgetTrackerEnterprise/client/build/* publish/wwwroot
+
+      - name: Deploy to Azure Web App
+        uses: azure/webapps-deploy@v2
+        with:
+          app-name: ${{ secrets.AZURE_WEBAPP_NAME }}
+          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+          package: publish
